@@ -1,0 +1,4 @@
+let x = 3;
+{ let x = x + 4; print x; }
+x = x * 2;
+x
