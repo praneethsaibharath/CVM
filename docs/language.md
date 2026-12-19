@@ -107,3 +107,5 @@ For `1 / 0`, stdout is empty, the result is absent, and exact stderr (including 
 1 / 0
   ^
 ```
+
+After a runtime error, the REPL retains completed global changes and functions declared before the failing top-level statement. A trap inside a function counts at its outermost call site for this purpose. A retained function must still resolve against the surviving globals and functions, including its transitive dependencies.

@@ -89,3 +89,5 @@ offset   bytes       instruction
 ```
 
 Input 2 takes the fall-through path and prints `7\n`. Input 3 jumps to byte 10 and prints nothing. Both executions reach OP_HALT with an empty stack and an absent result. For a trailing literal alone, `01 00 14` returns constant 0's value for the CLI to display.
+
+At CALL and LEAVE, integer argument and result contracts also apply to dynamically supplied global values.

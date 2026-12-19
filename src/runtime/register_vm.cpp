@@ -79,11 +79,12 @@ Execution run(const RegisterProgram& p,Globals& globals,std::istream& in,std::os
     using Bank=Registers<raw,cached>;
     struct Frame {std::size_t pc,destination; Bank registers;std::vector<std::optional<Value>> locals;};
     Bank r(p.registers);std::vector<std::optional<Value>> locals(p.chunk.locals);
-    std::vector<Frame> frames;std::size_t ip=0;SourceSpan span{};
+    std::vector<Frame> frames;std::size_t ip=0;SourceSpan span{},top_level_site{};
     try {
         for(;;) {
             const auto& i=p.instructions.at(ip++);auto d=i.decoded;
             span=p.chunk.spans.at(i.pc);
+            if(frames.empty()) top_level_site=span;
             switch(d.op) {
                 case Op::Enter: case Op::Pop: break;
                 case Op::Zero:case Op::One:r.write(i.destination,std::int64_t{d.op==Op::One});break;
@@ -108,13 +109,14 @@ Execution run(const RegisterProgram& p,Globals& globals,std::istream& in,std::os
                 case Op::Call: {
                     if(frames.size()>=4096) throw std::runtime_error("call depth limit exceeded");
                     std::vector<Value> args;
-                    for(std::size_t k=0;k<i.arity;++k) args.push_back(r.read(i.destination+k));
+                    for(std::size_t k=0;k<i.arity;++k) args.push_back(function_integer(r.read(i.destination+k)));
                     frames.push_back({ip,i.destination,std::move(r),std::move(locals)});
                     r=Bank(p.registers);for(std::size_t k=0;k<args.size();++k) r.write(k,args[k]);locals.assign(p.chunk.locals,{});
                     ip=i.target;break;
                 }
                 case Op::Leave: {
-                    auto result=r.read(i.rhs);
+                    if(frames.empty()) throw std::runtime_error("invalid function return");
+                    auto result=function_integer(r.read(i.rhs));
                     auto frame=std::move(frames.back());frames.pop_back();ip=frame.pc;
                     r=std::move(frame.registers);r.write(frame.destination,result);locals=std::move(frame.locals);break;
                 }
@@ -123,7 +125,7 @@ Execution run(const RegisterProgram& p,Globals& globals,std::istream& in,std::os
                 default:r.write(i.destination,binary(d.op,r.read(i.lhs),r.read(i.rhs)));break;
             }
         }
-    } catch(const std::exception& e) {return {{},Diagnostic{span,e.what()},0};}
+    } catch(const std::exception& e) {return {{},Diagnostic{span,e.what()},0,top_level_site};}
 }
 }
 Execution execute_registers(const RegisterProgram& p,Globals& g,std::istream& in,std::ostream& out,RegisterOptions options) {

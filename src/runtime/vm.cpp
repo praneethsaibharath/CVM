@@ -45,7 +45,9 @@ static Execution run(const Chunk& c,Globals& globals,std::istream& in,std::ostre
         std::vector<CallFrame> frames;
         TypeProof proof;
         if(config.raw) {
-            proof=verify_types(c,globals);
+            proof=verify_types(c);
+            // External globals can change between submissions. Keep their tags
+            // at runtime when they are needed to establish a function contract.
             if(proof.error) {result.error=proof.error;return result;}
             config.raw=proof.precise;
         }
@@ -90,7 +92,9 @@ static Execution run(const Chunk& c,Globals& globals,std::istream& in,std::ostre
                 for(std::size_t i=0;i<depth;++i) *config.trace<<(i?", ":"")<<format_value(cached && i+1==depth?*cached:read(i));
                 *config.trace<<"]\n";
             }
-            span=c.spans.at(pc); pc=d.next;
+            span=c.spans.at(pc);
+            if(frames.empty()) result.top_level_site=span;
+            pc=d.next;
 #if (defined(__GNUC__) || defined(__clang__)) && !defined(_MSC_VER)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wpedantic"
@@ -117,7 +121,7 @@ static Execution run(const Chunk& c,Globals& globals,std::istream& in,std::ostre
                        decode(c,target).op!=Op::Enter) throw std::runtime_error("invalid function target");
                     auto arity=static_cast<std::size_t>(decode(c,target).operand);
                     std::vector<Value> args(arity);
-                    for(auto it=args.rbegin();it!=args.rend();++it) *it=pop();
+                    for(auto it=args.rbegin();it!=args.rend();++it) *it=function_integer(pop());
                     auto slots=config.raw?raw.size():stack.size();
                     frames.push_back({pc,std::move(stack),std::move(locals),sp,std::move(raw),std::move(cached)});
                     cached.reset();stack.clear();raw.clear();
@@ -125,7 +129,7 @@ static Execution run(const Chunk& c,Globals& globals,std::istream& in,std::ostre
                     sp=0;locals.assign(c.locals,{});for(auto arg:args) push(arg);pc=static_cast<std::size_t>(target);break;
                 }
                 CVM_CASE(Leave) {
-                    auto value=pop();
+                    auto value=function_integer(pop());
                     if(frames.empty() || (fixed ? sp!=0 : !stack.empty()))
                         throw std::runtime_error("invalid function return");
                     auto frame=std::move(frames.back());frames.pop_back();

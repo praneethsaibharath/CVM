@@ -11,6 +11,7 @@ struct Execution {
     std::optional<Value> value;
     std::optional<Diagnostic> error;
     std::size_t peak{};
+    SourceSpan top_level_site{};
 };
 Value read_integer(std::istream&);
 struct Profile;

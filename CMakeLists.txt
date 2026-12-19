@@ -106,3 +106,7 @@ if(BUILD_TESTING)
     add_test(NAME lexer COMMAND lexer_tests)
     set_tests_properties(lexer PROPERTIES TIMEOUT 15)
 endif()
+
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()

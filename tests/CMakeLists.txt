@@ -1,0 +1,5 @@
+add_executable(audit_regression_tests audit_regression_tests.cpp)
+target_link_libraries(audit_regression_tests PRIVATE cvm_core)
+foreach(test IN ITEMS CVM_003_return_frame CVM_005_session CVM_006_call_types)
+    add_test(NAME audit_${test} COMMAND audit_regression_tests ${test})
+endforeach()
